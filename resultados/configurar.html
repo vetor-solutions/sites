@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Configurar resultados ao vivo</title>
+<link rel="icon" href="logo-cor.png">
+<style>
+:root{--verde:#004a2b;--fundo:#f3f5f2;--tx:#1f2421;--mu:#68736c;--ln:#d9ded8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--verde);color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font:700 22px Georgia,serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{margin:0 0 10px;font:700 18px Georgia,serif;color:var(--verde)}
+ol{margin:0;padding-left:20px}li{margin:4px 0}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input{width:100%;font:inherit;padding:12px;border:1px solid var(--ln);border-radius:10px;background:#fff}
+input:focus{outline:2px solid var(--verde);border-color:transparent}
+small{color:var(--mu)}
+button,.bt{display:inline-block;font:700 16px system-ui,sans-serif;padding:12px 18px;border-radius:10px;border:0;background:var(--verde);color:#fff;cursor:pointer;text-decoration:none;margin:12px 8px 0 0}
+.bt2{background:#e7ece6;color:var(--verde)}
+#msg{margin-top:12px;font-weight:600}
+#msg.erro{color:#b3261e}#msg.ok{color:var(--verde)}
+#resultado[hidden]{display:none}
+.linha{display:flex;gap:8px}.linha input{flex:1}
+.linha button{margin:0}
+canvas{display:block;margin:12px auto 0;width:260px;height:260px;image-rendering:pixelated}
+.provas{color:var(--mu);font-size:14px;margin-top:6px}
+#folha{display:none}
+@media print{
+  body{background:#fff}
+  header,main{display:none}
+  #folha{display:block;text-align:center;padding-top:30mm;font-family:Georgia,serif}
+  #folha h1{font-size:30pt;margin:0 0 4mm;color:#004a2b}
+  #folha p{font-size:18pt;margin:0 0 10mm}
+  #folha img{width:120mm;height:120mm;image-rendering:pixelated}
+  #folha .pe{font:12pt system-ui,sans-serif;color:#444;margin-top:8mm}
+}
+</style>
+</head>
+<body>
+<header><h1>Configurar resultados ao vivo</h1></header>
+<main>
+  <div class="card">
+    <h2>Antes de começar</h2>
+    <ol>
+      <li>Use a Ata Digital no modelo de sempre (cada prova numa aba, com a classificação ao vivo à direita).</li>
+      <li>Na planilha: <b>Compartilhar</b> &gt; Acesso geral &gt; <b>Qualquer pessoa com o link</b> &gt; <b>Leitor</b>.</li>
+      <li>Aba oculta não aparece para o público. Para tirar uma prova da página, oculte a aba dela.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Gerar o link do público</h2>
+    <label for="planilha">Link da planilha</label>
+    <input id="planilha" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off">
+    <label for="nome">Nome no topo da página <small>(opcional; se ficar vazio, usa o nome da planilha)</small></label>
+    <input id="nome" placeholder="Ex.: Prova de Salto · 14 Mar 2027">
+    <button id="gerar">Conferir e gerar</button>
+    <div id="msg"></div>
+    <div id="resultado" hidden>
+      <div class="provas" id="provas"></div>
+      <label for="link">Link do público</label>
+      <div class="linha"><input id="link" readonly><button id="copiar" class="bt2">Copiar</button></div>
+      <a id="abrir" class="bt" target="_blank" rel="noopener">Abrir a página</a>
+      <canvas id="qr" width="260" height="260"></canvas>
+      <a id="baixar" class="bt bt2" download="qr-resultados.png">Baixar o QR</a>
+      <button id="imprimir" class="bt2">Imprimir o QR</button>
+    </div>
+  </div>
+</main>
+<div id="folha"><h1 id="f-tit"></h1><p>Resultados ao vivo: aponte a câmera do celular</p><img id="f-qr" alt=""><div class="pe" id="f-link"></div></div>
+<script src="qr.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CORINGA = 'https://script.google.com/macros/s/AKfycbyw5t9DogO93QWFygdNZ9bk7ZOrWlCxe3xj6n1Q2r6ct8flJNktzb_viDOqWiN1e3tFGA/exec';
+  var $ = function (s) { return document.getElementById(s); };
+  function idDe(txt) {
+    var m = String(txt || '').match(/\/d\/([A-Za-z0-9_-]{20,})/) || String(txt || '').trim().match(/^([A-Za-z0-9_-]{20,})$/);
+    return m ? m[1] : '';
+  }
+  function msg(t, tipo) { $('msg').textContent = t; $('msg').className = tipo || ''; }
+  try { $('planilha').value = localStorage.getItem('res.planilha') || ''; $('nome').value = localStorage.getItem('res.nome') || ''; } catch (e) {}
+
+  $('gerar').onclick = function () {
+    var id = idDe($('planilha').value), nome = $('nome').value.trim();
+    $('resultado').hidden = true;
+    if (!id) { msg('Cole o link da planilha (o endereço que aparece no navegador com a planilha aberta).', 'erro'); return; }
+    msg('Conferindo a planilha...');
+    $('gerar').disabled = true;
+    fetch(CORINGA + '?publico=' + encodeURIComponent(id), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.erro || 'Não consegui ler a planilha.');
+        if (!d.provas.length) throw new Error('Abri a planilha, mas não achei nenhuma aba de prova no modelo da Ata.');
+        try { localStorage.setItem('res.planilha', $('planilha').value.trim()); localStorage.setItem('res.nome', nome); } catch (e) {}
+        var base = location.href.replace(/[?#].*$/, '').replace(/configurar\.html$/, '');
+        var link = base + '?p=' + id + (nome ? '&t=' + encodeURIComponent(nome) : '');
+        msg('Tudo certo. ' + d.provas.length + ' prova(s) encontrada(s).', 'ok');
+        $('provas').textContent = d.provas.map(function (p) { return p.nome; }).join('  ·  ');
+        $('link').value = link; $('abrir').href = link;
+        QR.desenhar($('qr'), link, 520);
+        var png = $('qr').toDataURL('image/png');
+        $('baixar').href = png; $('f-qr').src = png;
+        $('f-tit').textContent = nome || d.titulo || 'Hípica da Veiga';
+        $('f-link').textContent = link;
+        $('resultado').hidden = false;
+      })
+      .catch(function (e) { msg(e.message, 'erro'); })
+      .then(function () { $('gerar').disabled = false; });
+  };
+  $('copiar').onclick = function () {
+    var i = $('link'); i.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(function () { document.execCommand('copy'); });
+    $('copiar').textContent = 'Copiado'; setTimeout(function () { $('copiar').textContent = 'Copiar'; }, 1500);
+  };
+  $('imprimir').onclick = function () { window.print(); };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#004a2b">
+<title>Resultados ao vivo</title>
+<link rel="icon" href="logo-cor.png">
+<style>
+:root{--verde:#004a2b;--verde2:#00603a;--fundo:#f3f5f2;--card:#fff;--tx:#1f2421;--mu:#68736c;--ln:#e2e6e1;--ouro:#c9a227;--prata:#9aa3aa;--bronze:#b87333;--novo:#fff4c2}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--fundo);color:var(--tx);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--verde);color:#fff;padding:18px 16px 14px;text-align:center}
+header img{height:54px;display:block;margin:0 auto 8px}
+header h1{margin:0;font:700 20px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.3px}
+header p{margin:4px 0 0;color:#d9bf8a;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;font-weight:600}
+nav{position:sticky;top:0;z-index:5;background:var(--verde2);display:flex;gap:8px;overflow-x:auto;padding:10px 12px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav[hidden]{display:none}
+nav a{flex:0 0 auto;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;white-space:nowrap}
+nav a:active{background:rgba(255,255,255,.2)}
+main{max-width:640px;margin:0 auto;padding:12px 12px 8px}
+section{background:var(--card);border-radius:14px;margin:0 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.08);overflow:hidden}
+section h2{margin:0;padding:14px 16px 2px;font:700 21px/1.2 Georgia,"Times New Roman",serif;color:var(--verde)}
+.info{padding:0 16px 10px;color:var(--mu);font-size:13px}
+.cab,.lin{display:grid;grid-template-columns:52px 1fr 64px 70px;align-items:center;gap:6px;padding:0 12px}
+.cab{font-size:11px;font-weight:700;color:var(--mu);letter-spacing:.8px;text-transform:uppercase;border-bottom:1px solid var(--ln);padding-bottom:6px}
+.cab span:nth-child(n+3),.lin .num{text-align:right}
+.lin{min-height:58px;border-bottom:1px solid var(--ln);transition:background 1.5s}
+.lin:last-child{border-bottom:0}
+.lin.novo{background:var(--novo)}
+.pos{font-weight:800;font-size:18px;text-align:center;border-radius:10px;padding:6px 0}
+.p1 .pos{background:var(--ouro);color:#fff}.p2 .pos{background:var(--prata);color:#fff}.p3 .pos{background:var(--bronze);color:#fff}
+.pos.txt{font-size:12px;color:var(--mu);background:#eef0ed}
+.nome{min-width:0}
+.nome b{display:block;font-size:16px;overflow-wrap:anywhere}
+.nome small{display:block;color:var(--mu);font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+.pts{font-size:19px;font-weight:800}
+.tmp{font-size:14px;color:var(--mu)}
+.vazio{padding:14px 16px 18px;color:var(--mu);font-style:italic}
+footer{text-align:center;color:var(--mu);font-size:12px;padding:6px 12px 28px}
+#estado.off{color:#b3261e;font-weight:700}
+.aviso{max-width:520px;margin:40px auto;background:#fff;border-radius:14px;padding:22px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-branca.png" alt="" onerror="this.remove()">
+  <h1 id="titulo">Resultados ao vivo</h1>
+  <p>Resultado ao vivo</p>
+</header>
+<nav id="chips" hidden></nav>
+<main id="provas"><p class="aviso">Carregando os resultados...</p></main>
+<footer><span id="estado"></span><br>Resultado provisório até a confirmação da mesa.</footer>
+<script>
+(function () {
+  'use strict';
+  var CORINGA = 'https://script.google.com/macros/s/AKfycbyw5t9DogO93QWFygdNZ9bk7ZOrWlCxe3xj6n1Q2r6ct8flJNktzb_viDOqWiN1e3tFGA/exec';
+  var INTERVALO = 15000;
+  var q = new URLSearchParams(location.search);
+  var id = (q.get('p') || '').trim();
+  var tituloFixo = (q.get('t') || '').trim();
+  var anterior = {}, primeira = true, timer = null, ultimaOk = null;
+  var $ = function (s) { return document.getElementById(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ancora(i) { return 'prova-' + i; }
+  function hora(d) { return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+  if (!id) {
+    $('provas').innerHTML = '<div class="aviso"><b>Falta o link da planilha.</b><br><br>Monte o link desta página em <a href="configurar.html">configurar.html</a>.</div>';
+    $('estado').textContent = '';
+    return;
+  }
+  if (tituloFixo) { $('titulo').textContent = tituloFixo; document.title = tituloFixo + ' · Resultados'; }
+
+  function desenhar(d) {
+    if (!tituloFixo && d.titulo) { $('titulo').textContent = d.titulo; document.title = d.titulo + ' · Resultados'; }
+    var chips = d.provas.map(function (p, i) { return '<a href="#' + ancora(i) + '">' + esc(p.nome) + '</a>'; }).join('');
+    if ($('chips').innerHTML !== chips) $('chips').innerHTML = chips;
+    $('chips').hidden = d.provas.length < 2;
+    var atual = {};
+    var html = d.provas.map(function (p, i) {
+      var info = [p.tipo, p.concedido ? 'tempo concedido ' + p.concedido : '', p.julgados ? p.julgados + ' julgados' : ''].filter(Boolean).join('  ·  ');
+      var corpo;
+      if (!p.linhas.length) corpo = '<div class="vazio">Ainda sem resultados.</div>';
+      else corpo = '<div class="cab"><span>Pos</span><span>Conjunto</span><span>Pontos</span><span>Tempo</span></div>' + p.linhas.map(function (r) {
+        var pos = String(r[0]).trim(), n = parseInt(pos, 10), chave = p.nome + '|' + r[1] + '|' + r[2], valor = r.join('|');
+        atual[chave] = valor;
+        var novo = !primeira && anterior[chave] !== valor;
+        var cls = 'lin' + (n >= 1 && n <= 3 ? ' p' + n : '') + (novo ? ' novo' : '');
+        var tempo = r[3] && /\d/.test(r[3]) ? esc(r[3]) + ' s' : esc(r[3]);
+        return '<div class="' + cls + '"><div class="pos' + (isNaN(n) ? ' txt' : '') + '">' + esc(pos) + '</div>' +
+          '<div class="nome"><b>' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></div>' +
+          '<div class="num pts">' + esc(r[4]) + '</div><div class="num tmp">' + tempo + '</div></div>';
+      }).join('');
+      return '<section id="' + ancora(i) + '"><h2>' + esc(p.nome) + '</h2><div class="info">' + esc(info) + '</div>' + corpo + '</section>';
+    }).join('');
+    if (!d.provas.length) html = '<div class="aviso">Nenhuma prova encontrada nesta planilha.</div>';
+    $('provas').innerHTML = html;
+    anterior = atual; primeira = false;
+    setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.lin.novo'), function (e) { e.classList.remove('novo'); }); }, 6000);
+  }
+
+  function ler() {
+    clearTimeout(timer);
+    fetch(CORINGA + '?publico=' + encodeURIComponent(id), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.erro || 'erro');
+        desenhar(d); ultimaOk = new Date();
+        $('estado').className = ''; $('estado').textContent = 'Atualiza sozinho a cada 15 s  ·  última às ' + hora(ultimaOk);
+      })
+      .catch(function (e) {
+        if (primeira) $('provas').innerHTML = '<div class="aviso"><b>Não consegui abrir os resultados.</b><br><br>' + esc(e.message) + '</div>';
+        $('estado').className = 'off';
+        $('estado').textContent = 'Sem conexão' + (ultimaOk ? '. Mostrando o resultado das ' + hora(ultimaOk) : '') + '. Tentando de novo...';
+      })
+      .then(function () { if (!document.hidden) timer = setTimeout(ler, INTERVALO); });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) ler(); else clearTimeout(timer); });
+  ler();
+})();
+</script>
+</body>
+</html>
