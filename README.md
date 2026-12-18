@@ -1,6 +1,14 @@
 # sites
 
-Sites publicados pelo Claude via GitHub Pages.
+Páginas de demonstração e propostas para clientes, publicadas pelo GitHub Pages. Cada site fica em uma pasta.
 
-- Endereço: https://mauriciopav1809-debug.github.io/sites/
-- Cada site em uma pasta: `/nome/index.html` -> https://mauriciopav1809-debug.github.io/sites/nome/
+| | |
+|---|---|
+| **Endereço** | https://vetor-solutions.github.io/sites/ |
+| **Padrão** | `/nome/index.html` vira https://vetor-solutions.github.io/sites/nome/ |
+| **Pastas** | barber-house, don-santis, doze-de-janeiro, gusta, kaskauto, resultados, salto, scuderia |
+| **Situação** | Ativo (demonstrações) |
+
+
+---
+Vetor Solutions · Três Corações, MG
